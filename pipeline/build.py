@@ -15,7 +15,9 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).parent))
+import grades  # noqa: E402
 import metrics  # noqa: E402
+import peers  # noqa: E402
 import prices  # noqa: E402
 import sec  # noqa: E402
 
@@ -54,6 +56,16 @@ def clean(v):
     return v
 
 
+def clean_tree(v):
+    if isinstance(v, dict):
+        return {k: clean_tree(x) for k, x in v.items()}
+    if isinstance(v, (list, tuple)):
+        return [clean_tree(x) for x in v]
+    if isinstance(v, (np.bool_,)):
+        return bool(v)
+    return clean(v)
+
+
 def columnar(df: pd.DataFrame, cols: list[str]) -> dict:
     cols = [c for c in cols if c in df.columns]
     return {c: [clean(x) for x in df[c].tolist()] for c in cols}
@@ -86,7 +98,7 @@ def update_snapshot(ticker: str, row: dict) -> pd.DataFrame:
     return df
 
 
-def build_one(ticker: str) -> dict:
+def build_one(ticker: str, universe: pd.DataFrame | None = None) -> dict:
     print(f"[{ticker}]")
     flags: list[str] = []
     info = prices.quote_info(ticker)
@@ -129,9 +141,32 @@ def build_one(ticker: str) -> dict:
     stats5 = {k: {sk: clean(sv) for sk, sv in metrics.stats(dd[k]).items()}
               for k in ["pe", "ps", "pb", "pfcf", "ev_ebitda", "div_yield"] if k in dd}
 
+    g = {}
+    if universe is not None and lk:
+        try:
+            L = latest
+            own = {"pe": L.get("pe"), "ps": L.get("ps"), "pfcf": L.get("pfcf"),
+                   "ev_ebitda": L.get("ev_ebitda"), "pb": L.get("pb"),
+                   "rev_growth": L.get("ttm_revenue_yoy"), "eps_growth": L.get("ttm_eps_yoy"),
+                   "fcf_growth": L.get("ttm_fcf_yoy"), "gross_margin": L.get("gross_margin"),
+                   "op_margin": L.get("op_margin"), "net_margin": L.get("net_margin"),
+                   "fcf_margin": L.get("fcf_margin")}
+            # Negative TTM earnings/FCF -> the ratio is "worst", not missing.
+            if (L.get("ttm_eps") or 0) <= 0 and L.get("ttm_eps") is not None:
+                own["pe"] = float("inf")
+            if (L.get("ttm_fcf") or 0) <= 0 and L.get("ttm_fcf") is not None and not financial:
+                own["pfcf"] = float("inf")
+            g = clean_tree(grades.grade(lk["cik"], universe, grades.revisions(ticker), own))
+        except Exception as e:  # noqa: BLE001
+            traceback.print_exc()
+            print(f"  grading failed for {ticker}: {e}")
+    fac = g.get("factors", {})
+
     snap_row = {"date": as_of, "price": round(price, 4),
                 "forward_pe": info.get("forward_pe"), "pe": latest.get("pe"),
-                "target_price": info.get("target_price"), "forward_eps": info.get("forward_eps")}
+                "target_price": info.get("target_price"), "forward_eps": info.get("forward_eps"),
+                "quant_score": g.get("score"),
+                **{f"{f}_score": (fac.get(f) or {}).get("score") for f in grades.FACTOR_ORDER}}
     snaps = update_snapshot(ticker, snap_row)
 
     name = info.get("name") or (lk["name"] if lk else ticker)
@@ -145,6 +180,7 @@ def build_one(ticker: str) -> dict:
                   **{k: clean(v) if isinstance(v, float) else v for k, v in info.items()
                      if k not in ("name", "sector", "industry")}},
         "latest": latest,
+        "grades": g,
         "stats5y": stats5,
         "daily": columnar(metrics.downsample(daily), D_COLS),
         "quarterly": columnar(q, Q_COLS) if not q.empty else {},
@@ -158,7 +194,9 @@ def build_one(ticker: str) -> dict:
             "price": round(price, 2), "change_pct": doc["quote"]["change_pct"], "as_of": as_of,
             "high_52w": clean(hi.max()), "low_52w": clean(hi.min()),
             "forward_pe": clean(info.get("forward_pe")),
-            "pe_5y_median": stats5.get("pe", {}).get("median"), **latest}
+            "pe_5y_median": stats5.get("pe", {}).get("median"),
+            "quant_score": g.get("score"), "quant_label": g.get("label"),
+            **{f"g_{f}": (fac.get(f) or {}).get("grade") for f in grades.FACTOR_ORDER}, **latest}
 
 
 def main(argv: list[str]) -> int:
@@ -169,9 +207,18 @@ def main(argv: list[str]) -> int:
     if summary_path.exists() and argv:
         old = {r["ticker"]: r for r in json.loads(summary_path.read_text(encoding="utf-8"))["stocks"]}
     rows, errors = dict(old), {}
+    universe = None
+    try:
+        print("[peer universe]")
+        extra = [lk["cik"] for t in tickers if (lk := sec.lookup(t))]
+        universe = peers.derive_metrics(peers.add_prices(peers.build_universe(extra)))
+        print(f"  {len(universe)} companies")
+    except Exception as e:  # noqa: BLE001
+        traceback.print_exc()
+        print(f"  !! peer universe failed, grades skipped: {e}")
     for t in tickers:
         try:
-            rows[t] = build_one(t)
+            rows[t] = build_one(t, universe)
         except Exception as e:  # noqa: BLE001
             traceback.print_exc()
             errors[t] = str(e)

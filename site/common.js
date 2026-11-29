@@ -47,3 +47,8 @@ function initThemeToggle(btn) {
 function signClass(v) { return v == null ? "" : v > 0 ? "up" : v < 0 ? "down" : ""; }
 function arrow(v) { return v == null ? "" : v > 0 ? "▲ " : v < 0 ? "▼ " : ""; }
 function esc(s) { return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+
+const GRADE_ORDER = ["A+", "A", "A-", "B+", "B", "B-", "C+", "C", "C-", "D+", "D", "D-", "F"];
+function gradeRank(g) { const i = GRADE_ORDER.indexOf(g); return i < 0 ? null : GRADE_ORDER.length - i; }
+function gradeClass(g) { if (!g) return ""; return g[0] === "A" || g === "B+" ? "g-good" : g[0] === "D" || g === "F" ? "g-bad" : "g-mid"; }
+function gradePill(g) { return g ? `<span class="grade ${gradeClass(g)}">${g}</span>` : `<span class="muted">–</span>`; }

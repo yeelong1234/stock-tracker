@@ -1,6 +1,6 @@
 // Stock detail page: price, valuation history and fundamentals charts.
 const T = new URLSearchParams(location.search).get("t")?.toUpperCase();
-const state = { years: 5, period: "t", tab: "valuation" };
+const state = { years: 5, period: "t", tab: "grades" };
 let D = null;
 let charts = [];
 
@@ -8,6 +8,7 @@ let charts = [];
 const DAILY = (key, title, f) => ({ src: "daily", key, title, f, type: "line", median: true });
 const FUND = (keys, title, f, type = "bar") => ({ src: "fund", keys, title, f, type });
 const TABS = {
+  grades: [],
   valuation: [
     DAILY("pe", "P/E (TTM)", fmt.x), DAILY("ps", "Price / Sales", fmt.x),
     DAILY("pfcf", "Price / FCF", fmt.x), DAILY("ev_ebitda", "EV / EBITDA", fmt.x),
@@ -162,6 +163,8 @@ function renderCharts() {
 
   const box = document.getElementById("charts");
   box.innerHTML = "";
+  document.getElementById("data").hidden = state.tab === "grades";
+  if (state.tab === "grades") { renderGrades(box); return; }
   for (const m of TABS[state.tab]) {
     const c = card(m, false);
     box.appendChild(c.el);
@@ -196,6 +199,62 @@ function renderTable() {
   document.getElementById("data-table").innerHTML = cols.length ? html : `<p class="muted">No fundamentals available.</p>`;
 }
 
+const FACTOR_NAMES = { valuation: "Valuation", growth: "Growth", profitability: "Profitability",
+  momentum: "Momentum", revisions: "EPS revisions" };
+const FACTOR_HELP = {
+  valuation: "Lower multiples than sector peers grade higher. Loss-makers rank as most expensive.",
+  growth: "Faster growth than sector peers grades higher.",
+  profitability: "Higher margins and returns than sector peers grade higher.",
+  momentum: "Stronger price performance than sector peers grades higher.",
+  revisions: "Analysts raising EPS estimates grades higher (absolute scale).",
+};
+function fmtMetric(v, f, neg) {
+  if (neg) return "neg. earnings";
+  if (v == null) return "–";
+  return f === "x" ? fmt.x(v) : f === "pct" ? fmt.pct(v) : esc(v);
+}
+
+function renderQuantHero() {
+  const g = D.grades || {}, el = document.getElementById("quant");
+  if (g.score == null) { el.hidden = true; return; }
+  el.hidden = false;
+  el.innerHTML = `<div><div class="sub">Quant score (1–5)</div>
+      <div><span class="score">${fmt.num(g.score)}</span> <b>${esc(g.label)}</b></div>
+      <div class="sub">vs ${g.peer_count} ${esc(g.sector)} peers</div></div>
+    <div class="pills">${Object.keys(FACTOR_NAMES).map(f => `<div>${gradePill(g.factors?.[f]?.grade)}<br>${FACTOR_NAMES[f]}</div>`).join("")}</div>`;
+}
+
+function renderGrades(box) {
+  const g = D.grades || {};
+  if (!g.factors) { box.innerHTML = `<p class="muted">Grades are not available for this stock (no US-GAAP fundamentals or peer data).</p>`; return; }
+  for (const f of Object.keys(FACTOR_NAMES)) {
+    const fac = g.factors[f];
+    const el = document.createElement("div");
+    el.className = "card factor";
+    if (!fac) { el.innerHTML = `<div class="factor-head"><h3>${FACTOR_NAMES[f]}</h3>${gradePill(null)}</div><p class="muted">No data.</p>`; box.appendChild(el); continue; }
+    const peerCol = f !== "revisions";
+    el.innerHTML = `<div class="factor-head"><h3>${FACTOR_NAMES[f]}</h3><span class="grade big ${gradeClass(fac.grade)}">${fac.grade ?? "–"}</span></div>
+      <div class="sub" style="margin-bottom:8px">${FACTOR_HELP[f]}</div>
+      <table><thead><tr><th>Metric</th><th>${esc(D.ticker)}</th>${peerCol ? "<th>Sector median</th>" : ""}<th>Rank</th><th>Grade</th></tr></thead>
+      <tbody>${fac.metrics.map(m => `<tr><td>${esc(m.label)}</td><td>${fmtMetric(m.value, m.fmt, m.negative)}</td>
+        ${peerCol ? `<td>${fmtMetric(m.median, m.fmt)}</td>` : ""}
+        <td>${m.pct == null ? "–" : `<span class="pctbar"><i style="width:${Math.round(m.pct * 100)}%"></i></span>${Math.round(m.pct * 100)}`}</td>
+        <td>${gradePill(m.grade)}</td></tr>`).join("")}</tbody></table>`;
+    box.appendChild(el);
+  }
+  // Quant score history (builds up from daily snapshots).
+  const m = { src: "snap", key: "quant_score", title: "Quant score history", f: v => fmt.num(v), type: "line" };
+  const c = card(m, true);
+  box.appendChild(c.el);
+  const cv = c.el.querySelector("canvas");
+  if (cv) drawChart(cv, m, c.s);
+  const note = document.createElement("p");
+  note.className = "sub"; note.style.gridColumn = "1 / -1";
+  note.textContent = `Rank = percentile vs ${g.peer_count} ${g.sector} companies among the ~1,500 largest US filers (100 = best). ` +
+    `Grades are relative to the sector, rules-based, and not investment advice. Cash-flow metrics use the latest fiscal year.`;
+  box.appendChild(note);
+}
+
 function renderHeader() {
   const q = D.quote, L = D.latest, s5 = D.stats5y || {};
   document.title = `${D.ticker} · Stock Detail`;
@@ -204,6 +263,7 @@ function renderHeader() {
       <div class="sub">${esc([D.sector, D.industry].filter(Boolean).join(" · "))}</div></div>
     <div style="text-align:right"><div class="price">${fmt.price(q.price)}</div>
       <div class="${signClass(q.change_pct)}">${arrow(q.change_pct)}${fmt.signedPct(q.change_pct)} <span class="muted">· close ${esc(q.as_of)}</span></div></div>`;
+  renderQuantHero();
   document.getElementById("flags").innerHTML = (D.flags || []).map(f => `<span class="flag">⚠ ${esc(f)}</span>`).join("");
   const vs = (v, k) => s5[k]?.median != null && v != null ? `5y median ${fmt.x(s5[k].median)}` : "";
   const tiles = [

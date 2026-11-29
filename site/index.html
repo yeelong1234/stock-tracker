@@ -28,7 +28,8 @@
   <div id="errors"></div>
 
   <footer>
-    Prices: Yahoo Finance. Fundamentals: SEC EDGAR 10-K/10-Q filings (TTM = last 4 reported quarters).
+    Quant grades rank each stock against same-sector peers (about 1,500 largest US filers): A+ = better than ~92% of peers. Val = valuation, Grw = growth, Prof = profitability, Mom = momentum, Rev = analyst EPS revisions. Score 1–5.
+    <br>Prices: Yahoo Finance. Fundamentals: SEC EDGAR 10-K/10-Q filings (TTM = last 4 reported quarters).
     Valuation uses figures as of the latest filing, so it can lag an earnings press release by a few days.
     For personal research only, not investment advice.
   </footer>
@@ -37,6 +38,12 @@
 <script>
 const COLS = [
   { k: "ticker", t: "Stock", f: (r) => `<span class="tk">${esc(r.ticker)}</span><span class="nm">${esc(r.name)}</span>`, sort: r => r.ticker },
+  { k: "quant_score", t: "Quant", f: r => r.quant_score == null ? "–" : `<b>${fmt.num(r.quant_score)}</b> <span class="muted">${esc(r.quant_label)}</span>` },
+  { k: "g_valuation", t: "Val", f: r => gradePill(r.g_valuation), sort: r => gradeRank(r.g_valuation) },
+  { k: "g_growth", t: "Grw", f: r => gradePill(r.g_growth), sort: r => gradeRank(r.g_growth) },
+  { k: "g_profitability", t: "Prof", f: r => gradePill(r.g_profitability), sort: r => gradeRank(r.g_profitability) },
+  { k: "g_momentum", t: "Mom", f: r => gradePill(r.g_momentum), sort: r => gradeRank(r.g_momentum) },
+  { k: "g_revisions", t: "Rev", f: r => gradePill(r.g_revisions), sort: r => gradeRank(r.g_revisions) },
   { k: "price", t: "Price", f: r => fmt.price(r.price) },
   { k: "change_pct", t: "Day", f: r => `<span class="${signClass(r.change_pct)}">${arrow(r.change_pct)}${fmt.signedPct(r.change_pct)}</span>` },
   { k: "mcap", t: "Mkt cap", f: r => fmt.money(r.mcap) },

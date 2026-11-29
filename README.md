@@ -9,6 +9,25 @@ A personal, Seeking-Alpha-style tracker for the US stocks you choose. It updates
   - **Growth**: YoY and QoQ growth, share-count change
   - **Balance sheet**: cash, debt, net debt, equity, D/E, current ratio, shares, buybacks, dividends
 
+## Quant grades
+Each stock gets an A+ to F grade for five factors, plus an overall score from 1 to 5. The scores map to labels from Very weak to Very strong.
+
+| Factor | Metrics | How it's graded |
+|---|---|---|
+| Valuation | P/E, P/S, P/FCF, EV/EBITDA, P/B | Cheaper than sector peers grades higher. Loss-makers rank as most expensive. |
+| Growth | Revenue, EPS and operating income growth (TTM YoY); FCF growth (fiscal year) | Faster than sector peers grades higher. |
+| Profitability | Gross, operating, net and FCF margin; ROE; ROA | Higher than sector peers grades higher. |
+| Momentum | 3-, 6- and 12-month return; price vs 200-day average | Stronger than sector peers grades higher. |
+| EPS revisions | 90-day change in analyst EPS estimates; up vs down revisions | Absolute scale, from Yahoo. |
+
+How the grading works:
+- **Peers** are the ~1,500 largest US-GAAP SEC filers plus your watchlist. Each company's sector comes from its SEC SIC code, and the codes are cached in `pipeline/cache/sic.json`.
+- **Metric grade:** each metric becomes a percentile rank within the sector, and that rank maps to a grade (A+ ≥ 92nd percentile … F < 8th).
+- **Factor grade:** the average of its metric ranks.
+- **Overall score:** 1 + 4 × the average of the factor ranks.
+- **Banks and insurers** skip FCF, EBITDA and margin metrics.
+- These grades are rules-based and relative to each sector. They aren't investment advice.
+
 ## Add or remove stocks
 Edit [`watchlist.txt`](watchlist.txt) on github.com (the pencil icon), with one ticker per line, then commit. The update runs automatically and the site refreshes in about 2–3 minutes.
 

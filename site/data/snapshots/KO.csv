@@ -1,2 +1,2 @@
-date,price,forward_pe,pe,target_price,forward_eps
-2026-11-27,97.4,27.563646,28.6471,99.84,3.53364
+date,price,forward_pe,pe,target_price,forward_eps,quant_score,valuation_score,growth_score,profitability_score,momentum_score,revisions_score
+2026-11-27,97.4,27.563646,28.6471,99.84,3.53364,3.62,0.1767,0.7092,0.9325,0.8227,0.6348

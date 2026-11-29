@@ -137,3 +137,21 @@ footer { margin-top: 32px; color: var(--muted); font-size: 12px; }
   .hero .price { font-size: 24px; }
   input[type="search"] { width: 100%; }
 }
+
+/* Grades */
+.grade { display: inline-block; min-width: 2.4em; text-align: center; padding: 1px 6px; border-radius: 6px; font-weight: 650; border: 1px solid var(--border); }
+.grade.g-good { color: var(--up); background: color-mix(in srgb, var(--up) 12%, transparent); }
+.grade.g-mid { color: var(--text-2); background: color-mix(in srgb, var(--text-2) 10%, transparent); }
+.grade.g-bad { color: var(--down); background: color-mix(in srgb, var(--down) 12%, transparent); }
+.grade.big { font-size: 22px; padding: 4px 10px; }
+.factor { padding: 12px; min-width: 0; }
+.factor-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.factor-head h3 { margin: 0; font-size: 15px; }
+.factor table { font-size: 12.5px; }
+.factor td:first-child, .factor th:first-child { position: static; white-space: normal; }
+.quant-hero { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; padding: 14px 16px; margin-top: 12px; }
+.quant-hero .score { font-size: 30px; font-weight: 700; }
+.quant-hero .pills { display: flex; flex-wrap: wrap; gap: 10px; }
+.quant-hero .pills div { text-align: center; font-size: 12px; color: var(--text-2); }
+.pctbar { display: inline-block; width: 48px; height: 6px; border-radius: 3px; background: var(--grid); vertical-align: middle; margin-right: 6px; overflow: hidden; }
+.pctbar i { display: block; height: 100%; background: var(--series-1); border-radius: 3px; }
