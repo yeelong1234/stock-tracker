@@ -13,7 +13,7 @@ from datetime import date
 
 import requests
 
-UA = os.environ.get("SEC_USER_AGENT", "PersonalStockTracker contact@example.com")
+UA = os.environ.get("SEC_USER_AGENT") or "PersonalStockTracker contact@example.com"
 _session = requests.Session()
 _session.headers.update({"User-Agent": UA, "Accept-Encoding": "gzip, deflate"})
 _last = [0.0]
