@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stock Watchlist</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1>Stock Watchlist</h1>
+      <div class="sub" id="updated">Loading…</div>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <input type="search" id="filter" placeholder="Filter ticker, name, sector" aria-label="Filter stocks">
+      <button id="theme" type="button">Theme</button>
+    </div>
+  </header>
+
+  <div class="card table-wrap">
+    <table id="tbl">
+      <thead><tr id="head"></tr></thead>
+      <tbody id="body"></tbody>
+    </table>
+  </div>
+  <div id="errors"></div>
+
+  <footer>
+    Prices: Yahoo Finance. Fundamentals: SEC EDGAR 10-K/10-Q filings (TTM = last 4 reported quarters).
+    Valuation uses figures as of the latest filing, so it can lag an earnings press release by a few days.
+    For personal research only, not investment advice.
+  </footer>
+</div>
+<script src="common.js"></script>
+<script>
+const COLS = [
+  { k: "ticker", t: "Stock", f: (r) => `<span class="tk">${esc(r.ticker)}</span><span class="nm">${esc(r.name)}</span>`, sort: r => r.ticker },
+  { k: "price", t: "Price", f: r => fmt.price(r.price) },
+  { k: "change_pct", t: "Day", f: r => `<span class="${signClass(r.change_pct)}">${arrow(r.change_pct)}${fmt.signedPct(r.change_pct)}</span>` },
+  { k: "mcap", t: "Mkt cap", f: r => fmt.money(r.mcap) },
+  { k: "pe", t: "P/E", f: r => fmt.x(r.pe) },
+  { k: "forward_pe", t: "Fwd P/E", f: r => fmt.x(r.forward_pe) },
+  { k: "pe_5y_median", t: "5y med P/E", f: r => fmt.x(r.pe_5y_median) },
+  { k: "pfcf", t: "P/FCF", f: r => fmt.x(r.pfcf) },
+  { k: "ev_ebitda", t: "EV/EBITDA", f: r => fmt.x(r.ev_ebitda) },
+  { k: "fcf_margin", t: "FCF margin", f: r => fmt.pct(r.fcf_margin) },
+  { k: "ttm_revenue_yoy", t: "Rev growth", f: r => `<span class="${signClass(r.ttm_revenue_yoy)}">${fmt.signedPct(r.ttm_revenue_yoy, 1)}</span>` },
+  { k: "roic", t: "ROIC", f: r => fmt.pct(r.roic) },
+  { k: "net_debt", t: "Net debt", f: r => fmt.money(r.net_debt) },
+  { k: "div_yield", t: "Div yield", f: r => fmt.pct(r.div_yield, 2) },
+  { k: "last_filed", t: "Last filing", f: r => r.last_filed ?? "–" },
+];
+let rows = [], sortKey = null, sortDir = 1;
+
+function render() {
+  const q = document.getElementById("filter").value.trim().toLowerCase();
+  let list = rows.filter(r => !q || [r.ticker, r.name, r.sector].join(" ").toLowerCase().includes(q));
+  if (sortKey) {
+    const col = COLS.find(c => c.k === sortKey);
+    const get = col.sort || (r => r[sortKey]);
+    list = [...list].sort((a, b) => {
+      const x = get(a), y = get(b);
+      if (x == null && y == null) return 0;
+      if (x == null) return 1;
+      if (y == null) return -1;
+      return (x > y ? 1 : x < y ? -1 : 0) * sortDir;
+    });
+  }
+  document.getElementById("head").innerHTML = COLS.map(c =>
+    `<th data-k="${c.k}" ${sortKey === c.k ? `aria-sort="${sortDir > 0 ? "ascending" : "descending"}"` : ""} scope="col">${c.t}</th>`).join("");
+  document.getElementById("body").innerHTML = list.map(r =>
+    `<tr data-t="${esc(r.ticker)}" title="${esc((r.flags || []).join("; "))}">${COLS.map(c => `<td>${c.f(r)}</td>`).join("")}</tr>`).join("")
+    || `<tr><td colspan="${COLS.length}" class="muted">No stocks match.</td></tr>`;
+}
+
+document.getElementById("head").addEventListener("click", e => {
+  const k = e.target.closest("th")?.dataset.k;
+  if (!k) return;
+  if (sortKey === k) sortDir = -sortDir; else { sortKey = k; sortDir = k === "ticker" ? 1 : -1; }
+  render();
+});
+document.getElementById("body").addEventListener("click", e => {
+  const t = e.target.closest("tr")?.dataset.t;
+  if (t) location.href = `stock.html?t=${encodeURIComponent(t)}`;
+});
+document.getElementById("filter").addEventListener("input", render);
+initThemeToggle(document.getElementById("theme"));
+
+fetch("data/summary.json", { cache: "no-cache" }).then(r => r.json()).then(s => {
+  rows = s.stocks;
+  document.getElementById("updated").textContent = `${rows.length} stocks · updated ${s.updated}`;
+  const errs = Object.entries(s.errors || {});
+  if (errs.length) document.getElementById("errors").innerHTML =
+    `<p class="sub">Could not load: ${errs.map(([t, m]) => `<span class="flag" title="${esc(m)}">${esc(t)}</span>`).join("")}</p>`;
+  render();
+}).catch(() => { document.getElementById("updated").textContent = "No data yet: run the update workflow."; });
+</script>
+</body>
+</html>

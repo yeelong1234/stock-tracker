@@ -1,0 +1,52 @@
+# Stock Watchlist
+
+A personal, Seeking-Alpha-style tracker for the US stocks you choose. It updates itself every weekday and is hosted free on GitHub Pages.
+
+- **Watchlist page**: a sortable table with price, day change, P/E, forward P/E, 5-year median P/E, P/FCF, EV/EBITDA, FCF margin, revenue growth, ROIC, net debt and dividend yield.
+- **Stock page**: price history and history charts for every metric, with 1Y/3Y/5Y/10Y/Max ranges and Quarterly/TTM/Annual views. Metrics are grouped into four tabs:
+  - **Valuation**: P/E, P/S, P/FCF, EV/EBITDA, P/B, dividend yield, market cap, forward P/E
+  - **Cash flow & profit**: revenue, gross profit, operating income, net income, EPS, OCF, capex, FCF, EBITDA, margins, ROE, ROIC
+  - **Growth**: YoY and QoQ growth, share-count change
+  - **Balance sheet**: cash, debt, net debt, equity, D/E, current ratio, shares, buybacks, dividends
+
+## Add or remove stocks
+Edit [`watchlist.txt`](watchlist.txt) on github.com (the pencil icon), with one ticker per line, then commit. The update runs automatically and the site refreshes in about 2–3 minutes.
+
+## One-time setup
+1. Create a **public** GitHub repository and push this folder to it.
+2. **Settings → Secrets and variables → Actions → New repository secret**:
+   - Name: `SEC_USER_AGENT`
+   - Value: an app name plus your contact email, e.g. `MyStockTracker you@example.com`.
+   - The SEC requires this header for automated access.
+3. **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+4. **Actions → Update stock data → Run workflow**.
+   - Your site is then at `https://<your-username>.github.io/<repo-name>/`.
+
+After that, the workflow runs every weekday at 22:30 UTC, after the US market close.
+
+## Run locally
+```bash
+pip install -r pipeline/requirements.txt
+python pipeline/build.py            # whole watchlist
+python pipeline/build.py AAPL MSFT  # just these
+python -m http.server -d site 8000  # then open http://localhost:8000
+```
+
+## Where the numbers come from
+- **Prices**: Yahoo Finance via `yfinance`, split-adjusted. If Yahoo fails, the pipeline falls back to Stooq. Forward P/E and the analyst target also come from Yahoo.
+- **Fundamentals**: SEC EDGAR XBRL "company facts", from 10-K and 10-Q filings back to about 2009.
+  - Q4 is derived as the full year minus 9 months.
+  - Cash-flow quarters are derived from the year-to-date figures.
+- **TTM** is the sum of the last 4 reported quarters.
+- **Historical ratios**: each day's price is paired with the fundamentals that had been *filed* by that day, so there is no look-ahead.
+  - Market cap = price × shares outstanding.
+  - EV = market cap + debt − cash.
+  - ROIC ≈ TTM operating income × (1 − 21%) / (debt + equity − cash).
+- **Forward P/E** has no free history source, so it's saved every day to `site/data/snapshots/` and the history builds up from now on.
+
+## Known limitations
+- The fundamentals update when the 10-Q/10-K is filed with the SEC. That's usually a few days to a few weeks after the earnings press release, so P/E can differ slightly from Yahoo's for a while.
+- Foreign filers (20-F/IFRS, e.g. TSM, ASML) get prices only. They're flagged on the page.
+- Banks and insurers: P/FCF and EV/EBITDA are hidden because they aren't meaningful for financials.
+- A company that changes its XBRL tags can have gaps in individual metrics.
+- This is for personal research only, not investment advice.

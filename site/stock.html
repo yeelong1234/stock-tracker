@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stock Detail</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a href="index.html">← Watchlist</a>
+    <button id="theme" type="button">Theme</button>
+  </header>
+
+  <div class="card hero" id="hero"><span class="muted">Loading…</span></div>
+  <div id="flags"></div>
+  <div class="tiles" id="tiles"></div>
+
+  <div class="controls">
+    <div class="seg" id="range" role="group" aria-label="Date range">
+      <button data-y="1">1Y</button><button data-y="3">3Y</button><button data-y="5" aria-pressed="true">5Y</button><button data-y="10">10Y</button><button data-y="0">Max</button>
+    </div>
+    <div class="seg" id="period" role="group" aria-label="Fundamentals period">
+      <button data-p="q">Quarterly</button><button data-p="t" aria-pressed="true">TTM</button><button data-p="a">Annual</button>
+    </div>
+  </div>
+
+  <div class="grid"><div class="card chart wide" id="price-card"></div></div>
+
+  <div class="tabs" role="tablist" id="tabs">
+    <button role="tab" data-tab="valuation" aria-selected="true">Valuation</button>
+    <button role="tab" data-tab="profit">Cash flow &amp; profit</button>
+    <button role="tab" data-tab="growth">Growth</button>
+    <button role="tab" data-tab="balance">Balance sheet</button>
+  </div>
+  <div class="grid" id="charts"></div>
+  <details class="data card" id="data" style="padding:0 12px"><summary>Data table</summary><div class="table-wrap" id="data-table"></div></details>
+
+  <footer id="foot"></footer>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="common.js"></script>
+<script src="stock.js"></script>
+</body>
+</html>
