@@ -72,7 +72,7 @@ def revisions(ticker: str) -> dict:
     """Score analyst EPS-estimate revisions from Yahoo (absolute scale, 0..1)."""
     try:
         import yfinance as yf
-        t = yf.Ticker(ticker)
+        t = yf.Ticker(ticker.upper().replace(".", "-"))
         trend, rev = t.eps_trend, t.eps_revisions
     except Exception as e:  # noqa: BLE001
         print(f"  revisions unavailable for {ticker}: {e}")

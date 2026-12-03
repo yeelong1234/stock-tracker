@@ -9,6 +9,8 @@
   --axis: #c3c2b7;
   --border: rgba(11, 11, 11, 0.10);
   --series-1: #2a78d6;
+  --series-2: #eb6834;
+  --series-7: #6250d6;
   --up: #006300;
   --down: #d03b3b;
   --warn-bg: #fff4d6;
@@ -28,6 +30,8 @@
     --axis: #383835;
     --border: rgba(255, 255, 255, 0.10);
     --series-1: #3987e5;
+    --series-2: #d95926;
+    --series-7: #9085e9;
     --up: #0ca30c;
     --down: #e66767;
     --warn-bg: #3a2f12;
@@ -46,6 +50,8 @@
   --axis: #383835;
   --border: rgba(255, 255, 255, 0.10);
   --series-1: #3987e5;
+  --series-2: #d95926;
+  --series-7: #9085e9;
   --up: #0ca30c;
   --down: #e66767;
   --warn-bg: #3a2f12;
@@ -155,3 +161,19 @@ footer { margin-top: 32px; color: var(--muted); font-size: 12px; }
 .quant-hero .pills div { text-align: center; font-size: 12px; color: var(--text-2); }
 .pctbar { display: inline-block; width: 48px; height: 6px; border-radius: 3px; background: var(--grid); vertical-align: middle; margin-right: 6px; overflow: hidden; }
 .pctbar i { display: block; height: 100%; background: var(--series-1); border-radius: 3px; }
+
+/* Technical tab */
+.tech-wrap { padding: 12px; min-width: 0; }
+.tech-bar { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; margin-bottom: 8px; font-size: 13px; }
+.chip-toggle { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; color: var(--text-2); }
+.chip-toggle i, .sw { display: inline-block; width: 12px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 2px; }
+.sw { height: 10px; width: 10px; border-radius: 2px; }
+.tech-legend { font-size: 12px; color: var(--text-2); min-height: 18px; margin-bottom: 4px; }
+.tech-main { position: relative; height: 420px; }
+.tech-main > div { height: 420px; }
+#tc-overlay { position: absolute; top: 0; left: 0; pointer-events: none; z-index: 5; }
+.tech-chip-info { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12.5px; color: var(--text-2); padding: 8px 0; border-bottom: 1px solid var(--grid); }
+.tech-sub { margin-top: 8px; }
+.tech-sub .sub-title { font-size: 12px; color: var(--text-2); margin-bottom: 2px; }
+.factor td:nth-child(3) { white-space: normal; }
+[hidden] { display: none !important; }

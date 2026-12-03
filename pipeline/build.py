@@ -20,6 +20,7 @@ import metrics  # noqa: E402
 import peers  # noqa: E402
 import prices  # noqa: E402
 import sec  # noqa: E402
+import technicals  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "site" / "data"
@@ -102,7 +103,7 @@ def build_one(ticker: str, universe: pd.DataFrame | None = None) -> dict:
     print(f"[{ticker}]")
     flags: list[str] = []
     info = prices.quote_info(ticker)
-    close, splits, source = prices.history(ticker)
+    close, splits, source, ohlcv = prices.history(ticker)
     if close.empty:
         raise RuntimeError("no price history")
 
@@ -137,6 +138,17 @@ def build_one(ticker: str, universe: pd.DataFrame | None = None) -> dict:
     latest["last_quarter"] = last_valid(q, "end")
     if not q.empty and q["known"].notna().any():
         latest["last_filed"] = clean(q["known"].max())
+
+    tech = {}
+    try:
+        tech = clean_tree(technicals.summary(ohlcv))
+        (DATA / "ohlc").mkdir(exist_ok=True)
+        payload = {**technicals.ohlc_payload(ohlcv), "levels": tech.get("levels", []),
+                   "float_shares": info.get("float_shares") or info.get("shares_outstanding") or latest.get("shares")}
+        (DATA / "ohlc" / f"{ticker}.json").write_text(json.dumps(payload, separators=(",", ":")), encoding="utf-8")
+    except Exception as e:  # noqa: BLE001
+        traceback.print_exc()
+        print(f"  technicals failed for {ticker}: {e}")
 
     stats5 = {k: {sk: clean(sv) for sk, sv in metrics.stats(dd[k]).items()}
               for k in ["pe", "ps", "pb", "pfcf", "ev_ebitda", "div_yield"] if k in dd}
@@ -181,6 +193,7 @@ def build_one(ticker: str, universe: pd.DataFrame | None = None) -> dict:
                      if k not in ("name", "sector", "industry")}},
         "latest": latest,
         "grades": g,
+        "technical": tech,
         "stats5y": stats5,
         "daily": columnar(metrics.downsample(daily), D_COLS),
         "quarterly": columnar(q, Q_COLS) if not q.empty else {},
@@ -196,6 +209,8 @@ def build_one(ticker: str, universe: pd.DataFrame | None = None) -> dict:
             "forward_pe": clean(info.get("forward_pe")),
             "pe_5y_median": stats5.get("pe", {}).get("median"),
             "quant_score": g.get("score"), "quant_label": g.get("label"),
+            **{f"t_{k}": tech.get(k) for k in ["trend", "rsi14", "vs_sma50", "vs_sma200", "support",
+                                               "resistance", "macd_state", "from_high_52w"]},
             **{f"g_{f}": (fac.get(f) or {}).get("grade") for f in grades.FACTOR_ORDER}, **latest}
 
 
@@ -229,7 +244,7 @@ def main(argv: list[str]) -> int:
                "stocks": ordered, "errors": errors}
     summary_path.write_text(json.dumps(summary, default=clean, indent=1), encoding="utf-8")
     # Remove data for tickers no longer on the watchlist.
-    for f in DATA.glob("*.json"):
+    for f in list(DATA.glob("*.json")) + list((DATA / "ohlc").glob("*.json")):
         if f.stem not in watch and f.name != "summary.json":
             f.unlink()
     print(f"done: {len(ordered)} ok, {len(errors)} failed")

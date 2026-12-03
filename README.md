@@ -28,6 +28,29 @@ How the grading works:
 - **Banks and insurers** skip FCF, EBITDA and margin metrics.
 - These grades are rules-based and relative to each sector. They aren't investment advice.
 
+## Technical tab
+The Technical tab draws 5 years of daily candlesticks using [Lightweight Charts](https://github.com/tradingview/lightweight-charts).
+
+**On the chart**
+- **Moving averages:** MA20, MA50 and MA200.
+- **Bollinger Bands:** 20-day, 2 standard deviations.
+- **Volume** bars.
+- **RSI(14)** and **MACD(12,26,9)** panels below the chart, synced to the same time range.
+- **Display options:** log scale, and red = up colours if you prefer that convention.
+
+**Support / resistance**
+- Swing highs and lows from the last year (the highest or lowest point within ±5 days) are grouped when they're within 1.5% of each other.
+- The strongest nearby levels are drawn on the chart. The `×n` label is the number of touches.
+
+**Chip distribution (筹码分布)** estimates the price at which today's shares were last bought.
+- Each day, a share of the holdings equal to the turnover rate (volume ÷ float) changes hands. That day's volume is spread across its high–low range.
+- The panel shows the % of holders in profit (获利比例), the average cost, and the 70% and 90% cost ranges with how concentrated they are.
+- Hover the chart to see the distribution on any past day.
+
+**Volume profile:** total volume traded at each price over the visible range. The point of control is the most-traded price.
+
+**Signals table:** trend (price vs MA50/MA200), last golden or death cross, RSI and MACD state, nearest support/resistance, distance from the 52-week high and low, and ATR volatility.
+
 ## Add or remove stocks
 Edit [`watchlist.txt`](watchlist.txt) on github.com (the pencil icon), with one ticker per line, then commit. The update runs automatically and the site refreshes in about 2–3 minutes.
 

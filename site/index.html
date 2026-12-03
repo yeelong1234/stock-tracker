@@ -28,7 +28,7 @@
   <div id="errors"></div>
 
   <footer>
-    Quant grades rank each stock against same-sector peers (about 1,500 largest US filers): A+ = better than ~92% of peers. Val = valuation, Grw = growth, Prof = profitability, Mom = momentum, Rev = analyst EPS revisions. Score 1–5.
+    Quant grades rank each stock against same-sector peers (about 1,500 largest US filers): A+ = better than ~92% of peers. Val = valuation, Grw = growth, Prof = profitability, Mom = momentum, Rev = analyst EPS revisions. Score 1–5. Trend: price vs 50/200-day moving averages. RSI ≥70 overbought (OB), ≤30 oversold (OS).
     <br>Prices: Yahoo Finance. Fundamentals: SEC EDGAR 10-K/10-Q filings (TTM = last 4 reported quarters).
     Valuation uses figures as of the latest filing, so it can lag an earnings press release by a few days.
     For personal research only, not investment advice.
@@ -45,6 +45,9 @@ const COLS = [
   { k: "g_momentum", t: "Mom", f: r => gradePill(r.g_momentum), sort: r => gradeRank(r.g_momentum) },
   { k: "g_revisions", t: "Rev", f: r => gradePill(r.g_revisions), sort: r => gradeRank(r.g_revisions) },
   { k: "price", t: "Price", f: r => fmt.price(r.price) },
+  { k: "t_trend", t: "Trend", f: r => r.t_trend ? `<span class="${r.t_trend === "Uptrend" ? "up" : r.t_trend === "Downtrend" ? "down" : "muted"}">${r.t_trend === "Uptrend" ? "▲" : r.t_trend === "Downtrend" ? "▼" : "◆"} ${esc(r.t_trend)}</span>` : "–" },
+  { k: "t_rsi14", t: "RSI", f: r => r.t_rsi14 == null ? "–" : `${fmt.num(r.t_rsi14, 0)}${r.t_rsi14 >= 70 ? " <span class=\"muted\">OB</span>" : r.t_rsi14 <= 30 ? " <span class=\"muted\">OS</span>" : ""}` },
+  { k: "t_vs_sma200", t: "vs MA200", f: r => `<span class="${signClass(r.t_vs_sma200)}">${fmt.signedPct(r.t_vs_sma200, 1)}</span>` },
   { k: "change_pct", t: "Day", f: r => `<span class="${signClass(r.change_pct)}">${arrow(r.change_pct)}${fmt.signedPct(r.change_pct)}</span>` },
   { k: "mcap", t: "Mkt cap", f: r => fmt.money(r.mcap) },
   { k: "pe", t: "P/E", f: r => fmt.x(r.pe) },

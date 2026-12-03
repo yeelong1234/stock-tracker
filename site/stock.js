@@ -9,6 +9,7 @@ const DAILY = (key, title, f) => ({ src: "daily", key, title, f, type: "line", m
 const FUND = (keys, title, f, type = "bar") => ({ src: "fund", keys, title, f, type });
 const TABS = {
   grades: [],
+  technical: [],
   valuation: [
     DAILY("pe", "P/E (TTM)", fmt.x), DAILY("ps", "Price / Sales", fmt.x),
     DAILY("pfcf", "Price / FCF", fmt.x), DAILY("ev_ebitda", "EV / EBITDA", fmt.x),
@@ -163,8 +164,12 @@ function renderCharts() {
 
   const box = document.getElementById("charts");
   box.innerHTML = "";
-  document.getElementById("data").hidden = state.tab === "grades";
+  document.getElementById("data").hidden = state.tab === "grades" || state.tab === "technical";
+  document.getElementById("price-card").hidden = state.tab === "technical";
+  document.getElementById("period").hidden = state.tab === "technical";
+  if (typeof destroyTech === "function") destroyTech();
   if (state.tab === "grades") { renderGrades(box); return; }
+  if (state.tab === "technical") { renderTechnical(box); return; }
   for (const m of TABS[state.tab]) {
     const c = card(m, false);
     box.appendChild(c.el);
