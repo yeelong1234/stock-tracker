@@ -51,8 +51,33 @@ The Technical tab draws 5 years of daily candlesticks using [Lightweight Charts]
 
 **Signals table:** trend (price vs MA50/MA200), last golden or death cross, RSI and MACD state, nearest support/resistance, distance from the 52-week high and low, and ATR volatility.
 
-## Add or remove stocks
-Edit [`watchlist.txt`](watchlist.txt) on github.com (the pencil icon), with one ticker per line, then commit. The update runs automatically and the site refreshes in about 2–3 minutes.
+## Add, remove and group stocks
+Edit [`watchlist.txt`](watchlist.txt) on github.com (the pencil icon) and commit. The site refreshes in about 5 minutes.
+
+```
+[Big Tech]
+AAPL
+MSFT
+
+[Dividend]
+KO
+MSFT      # a ticker can be in more than one group
+```
+
+- A line like `[Group name]` starts a group. The tickers below it belong to that group until the next `[...]` line.
+- Groups appear on the watchlist in the same order as in the file.
+- Each group can be collapsed, and its header shows the average day change, the number of stocks up and down, and the average quant score.
+- **Group by** switches between your groups, sectors, or one flat list.
+
+The table keeps only the key columns:
+- Price and day change
+- 52-week range
+- Market cap
+- P/E and forward P/E
+- Quant score
+- Trend
+
+Click a row to expand its details: valuation, growth & quality, quant grades, and technicals. Click the ticker to open the full analysis page. On a phone, the 52-week range, market cap and trend columns are hidden.
 
 ## One-time setup
 1. Create a **public** GitHub repository and push this folder to it.

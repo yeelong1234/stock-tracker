@@ -177,3 +177,31 @@ footer { margin-top: 32px; color: var(--muted); font-size: 12px; }
 .tech-sub .sub-title { font-size: 12px; color: var(--text-2); margin-bottom: 2px; }
 .factor td:nth-child(3) { white-space: normal; }
 [hidden] { display: none !important; }
+
+/* Watchlist v2: groups, compact columns, details row */
+.wl-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+.wl-bar input[type="search"] { flex: 1 1 200px; }
+table.wl td { vertical-align: middle; }
+table.wl .tk { font-weight: 650; color: var(--text); }
+table.wl .tk:hover { color: var(--series-1); }
+table.wl .nm { display: block; color: var(--muted); font-size: 12px; max-width: 190px; overflow: hidden; text-overflow: ellipsis; margin-left: 16px; }
+.caret { display: inline-block; width: 16px; color: var(--muted); font-size: 11px; transition: transform .15s; }
+tr.row.open .caret { transform: rotate(90deg); }
+.sub2 { display: block; color: var(--muted); font-size: 11.5px; font-weight: 400; }
+tr.grp td { background: var(--bg); cursor: pointer; padding: 10px; border-bottom: 1px solid var(--grid); text-align: left; position: static; }
+tr.grp:hover td { background: var(--hover); }
+tr.grp b { font-size: 14px; margin-right: 4px; }
+.grp-stats { float: right; font-size: 12.5px; }
+tr.row.open td { background: var(--hover); border-bottom-color: transparent; }
+tr.det-row td { background: var(--hover); text-align: left; white-space: normal; position: static; padding: 4px 12px 14px; }
+.det { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px 24px; }
+.det h4 { margin: 4px 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--text-2); }
+.kv { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; border-bottom: 1px dashed var(--grid); font-size: 13px; }
+.kv span { color: var(--text-2); }
+.kv b { font-weight: 600; text-align: right; }
+.det-link { display: inline-block; margin-top: 10px; font-weight: 600; }
+.range { display: inline-block; position: relative; width: 84px; height: 6px; border-radius: 3px; background: var(--grid); vertical-align: middle; }
+.range i { position: absolute; top: -3px; width: 4px; height: 12px; margin-left: -2px; border-radius: 2px; background: var(--series-1); }
+footer code { font-size: 11.5px; }
+@media (max-width: 760px) { .hide-sm { display: none; } }
+@media (max-width: 430px) { .hide-xs { display: none; } table.wl .nm { max-width: 84px; margin-left: 12px; } table.wl th, table.wl td { padding: 8px 4px; } .caret { width: 12px; } .grp-stats { float: none; display: block; margin: 2px 0 0 20px; } }

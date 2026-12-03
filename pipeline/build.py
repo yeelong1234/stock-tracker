@@ -79,12 +79,34 @@ def last_valid(df: pd.DataFrame, col: str):
     return clean(s.iloc[-1]) if not s.empty else None
 
 
-def read_watchlist() -> list[str]:
-    out = []
+def read_groups() -> list[dict]:
+    """Parse watchlist.txt: `[Group name]` lines start a group, other lines are tickers."""
+    groups: list[dict] = []
+    current = None
     for line in (ROOT / "watchlist.txt").read_text(encoding="utf-8").splitlines():
-        t = line.split("#", 1)[0].strip().upper()
-        if t and t not in out:
-            out.append(t)
+        text = line.split("#", 1)[0].strip()
+        if not text:
+            continue
+        if text.startswith("[") and text.endswith("]"):
+            name = text[1:-1].strip() or "Ungrouped"
+            current = next((g for g in groups if g["name"] == name), None)
+            if current is None:
+                current = {"name": name, "tickers": []}
+                groups.append(current)
+            continue
+        if current is None:
+            current = {"name": "Ungrouped", "tickers": []}
+            groups.append(current)
+        t = text.upper()
+        if t not in current["tickers"]:
+            current["tickers"].append(t)
+    return [g for g in groups if g["tickers"]]
+
+
+def read_watchlist() -> list[str]:
+    out: list[str] = []
+    for g in read_groups():
+        out += [t for t in g["tickers"] if t not in out]
     return out
 
 
@@ -241,6 +263,7 @@ def main(argv: list[str]) -> int:
     watch = read_watchlist()
     ordered = [rows[t] for t in watch if t in rows]
     summary = {"updated": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
+               "groups": read_groups(),
                "stocks": ordered, "errors": errors}
     summary_path.write_text(json.dumps(summary, default=clean, indent=1), encoding="utf-8")
     # Remove data for tickers no longer on the watchlist.

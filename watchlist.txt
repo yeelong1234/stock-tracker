@@ -1,23 +1,39 @@
 # One US ticker per line. Lines starting with # are ignored.
 # Edit this file on GitHub to add or remove stocks.
+#
+# Groups: put a group name in square brackets; the tickers below it belong to it
+# until the next [group]. Rename, reorder or add groups freely. A ticker may be
+# listed in more than one group. Tickers above the first [group] go to "Ungrouped".
+
+[Big Tech]
 AAPL
 MSFT
-NVDA
 GOOGL
 AMZN
 META
-TSLA
-SPCX
-ORCL
+
+[AI & Semiconductors]
+NVDA
 AVGO
 AMD
 TSM
+
+[Software]
+ORCL
 PLTR
+
+[Growth & New Listings]
+TSLA
+SPCX
 ANT
-JPM
 SOFI
+
+[Financials]
+JPM
+BRK.B
+
+[Consumer & Defensive]
 KO
 COST
 WMT
 MCD
-BRK.B

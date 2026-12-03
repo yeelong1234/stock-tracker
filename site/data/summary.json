@@ -1249,5 +1249,58 @@
    "last_filed": "2026-11-09"
   }
  ],
- "errors": {}
+ "errors": {},
+ "groups": [
+  {
+   "name": "Big Tech",
+   "tickers": [
+    "AAPL",
+    "MSFT",
+    "GOOGL",
+    "AMZN",
+    "META"
+   ]
+  },
+  {
+   "name": "AI & Semiconductors",
+   "tickers": [
+    "NVDA",
+    "AVGO",
+    "AMD",
+    "TSM"
+   ]
+  },
+  {
+   "name": "Software",
+   "tickers": [
+    "ORCL",
+    "PLTR"
+   ]
+  },
+  {
+   "name": "Growth & New Listings",
+   "tickers": [
+    "TSLA",
+    "SPCX",
+    "ANT",
+    "SOFI"
+   ]
+  },
+  {
+   "name": "Financials",
+   "tickers": [
+    "JPM",
+    "BRK.B"
+   ]
+  },
+  {
+   "name": "Consumer & Defensive",
+   "tickers": [
+    "KO",
+    "COST",
+    "WMT",
+    "MCD"
+   ]
+  }
+ ]
 }

@@ -13,14 +13,19 @@
       <h1>Stock Watchlist</h1>
       <div class="sub" id="updated">Loading…</div>
     </div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap">
-      <input type="search" id="filter" placeholder="Filter ticker, name, sector" aria-label="Filter stocks">
-      <button id="theme" type="button">Theme</button>
-    </div>
+    <button id="theme" type="button">Theme</button>
   </header>
 
+  <div class="wl-bar">
+    <input type="search" id="filter" placeholder="Filter ticker, name, sector" aria-label="Filter stocks">
+    <div class="seg" id="groupby" role="group" aria-label="Group by">
+      <button data-g="mine">My groups</button><button data-g="sector">Sector</button><button data-g="none">No groups</button>
+    </div>
+    <button id="toggle-all" type="button">Collapse all</button>
+  </div>
+
   <div class="card table-wrap">
-    <table id="tbl">
+    <table id="tbl" class="wl">
       <thead><tr id="head"></tr></thead>
       <tbody id="body"></tbody>
     </table>
@@ -28,78 +33,163 @@
   <div id="errors"></div>
 
   <footer>
-    Quant grades rank each stock against same-sector peers (about 1,500 largest US filers): A+ = better than ~92% of peers. Val = valuation, Grw = growth, Prof = profitability, Mom = momentum, Rev = analyst EPS revisions. Score 1–5. Trend: price vs 50/200-day moving averages. RSI ≥70 overbought (OB), ≤30 oversold (OS).
-    <br>Prices: Yahoo Finance. Fundamentals: SEC EDGAR 10-K/10-Q filings (TTM = last 4 reported quarters).
-    Valuation uses figures as of the latest filing, so it can lag an earnings press release by a few days.
-    For personal research only, not investment advice.
+    Click a row for details, or the ticker to open the full analysis. Groups come from <code>watchlist.txt</code>:
+    put a <code>[Group name]</code> line above the tickers that belong to it.
+    <br>Quant score 1–5 ranks each stock against same-sector peers. Trend = price vs 50/200-day moving averages.
+    Prices: Yahoo Finance. Fundamentals: SEC EDGAR filings (TTM). For personal research only, not investment advice.
   </footer>
 </div>
 <script src="common.js"></script>
 <script>
+// ---- compact columns (everything else lives in the expandable details row) ----
+const trendCell = t => !t ? `<span class="muted">–</span>`
+  : `<span class="${t === "Uptrend" ? "up" : t === "Downtrend" ? "down" : "muted"}">${t === "Uptrend" ? "▲" : t === "Downtrend" ? "▼" : "◆"} ${esc(t)}</span>`;
+function rangeBar(r) {
+  if (r.low_52w == null || r.high_52w == null || r.price == null || r.high_52w <= r.low_52w) return `<span class="muted">–</span>`;
+  const p = Math.max(0, Math.min(1, (r.price - r.low_52w) / (r.high_52w - r.low_52w)));
+  return `<span class="range" title="52-week low ${fmt.price(r.low_52w)} · high ${fmt.price(r.high_52w)}"><i style="left:${(p * 100).toFixed(1)}%"></i></span>`;
+}
 const COLS = [
-  { k: "ticker", t: "Stock", f: (r) => `<span class="tk">${esc(r.ticker)}</span><span class="nm">${esc(r.name)}</span>`, sort: r => r.ticker },
-  { k: "quant_score", t: "Quant", f: r => r.quant_score == null ? "–" : `<b>${fmt.num(r.quant_score)}</b> <span class="muted">${esc(r.quant_label)}</span>` },
-  { k: "g_valuation", t: "Val", f: r => gradePill(r.g_valuation), sort: r => gradeRank(r.g_valuation) },
-  { k: "g_growth", t: "Grw", f: r => gradePill(r.g_growth), sort: r => gradeRank(r.g_growth) },
-  { k: "g_profitability", t: "Prof", f: r => gradePill(r.g_profitability), sort: r => gradeRank(r.g_profitability) },
-  { k: "g_momentum", t: "Mom", f: r => gradePill(r.g_momentum), sort: r => gradeRank(r.g_momentum) },
-  { k: "g_revisions", t: "Rev", f: r => gradePill(r.g_revisions), sort: r => gradeRank(r.g_revisions) },
+  { k: "ticker", t: "Stock", sort: r => r.ticker,
+    f: r => `<span class="caret" aria-hidden="true">▸</span><a class="tk" href="stock.html?t=${encodeURIComponent(r.ticker)}">${esc(r.ticker)}</a><span class="nm">${esc(r.name)}</span>` },
   { k: "price", t: "Price", f: r => fmt.price(r.price) },
-  { k: "t_trend", t: "Trend", f: r => r.t_trend ? `<span class="${r.t_trend === "Uptrend" ? "up" : r.t_trend === "Downtrend" ? "down" : "muted"}">${r.t_trend === "Uptrend" ? "▲" : r.t_trend === "Downtrend" ? "▼" : "◆"} ${esc(r.t_trend)}</span>` : "–" },
-  { k: "t_rsi14", t: "RSI", f: r => r.t_rsi14 == null ? "–" : `${fmt.num(r.t_rsi14, 0)}${r.t_rsi14 >= 70 ? " <span class=\"muted\">OB</span>" : r.t_rsi14 <= 30 ? " <span class=\"muted\">OS</span>" : ""}` },
-  { k: "t_vs_sma200", t: "vs MA200", f: r => `<span class="${signClass(r.t_vs_sma200)}">${fmt.signedPct(r.t_vs_sma200, 1)}</span>` },
   { k: "change_pct", t: "Day", f: r => `<span class="${signClass(r.change_pct)}">${arrow(r.change_pct)}${fmt.signedPct(r.change_pct)}</span>` },
-  { k: "mcap", t: "Mkt cap", f: r => fmt.money(r.mcap) },
-  { k: "pe", t: "P/E", f: r => fmt.x(r.pe) },
-  { k: "forward_pe", t: "Fwd P/E", f: r => fmt.x(r.forward_pe) },
-  { k: "pe_5y_median", t: "5y med P/E", f: r => fmt.x(r.pe_5y_median) },
-  { k: "pfcf", t: "P/FCF", f: r => fmt.x(r.pfcf) },
-  { k: "ev_ebitda", t: "EV/EBITDA", f: r => fmt.x(r.ev_ebitda) },
-  { k: "fcf_margin", t: "FCF margin", f: r => fmt.pct(r.fcf_margin) },
-  { k: "ttm_revenue_yoy", t: "Rev growth", f: r => `<span class="${signClass(r.ttm_revenue_yoy)}">${fmt.signedPct(r.ttm_revenue_yoy, 1)}</span>` },
-  { k: "roic", t: "ROIC", f: r => fmt.pct(r.roic) },
-  { k: "net_debt", t: "Net debt", f: r => fmt.money(r.net_debt) },
-  { k: "div_yield", t: "Div yield", f: r => fmt.pct(r.div_yield, 2) },
-  { k: "last_filed", t: "Last filing", f: r => r.last_filed ?? "–" },
+  { k: "range52", t: "52W range", cls: "hide-sm", sort: r => r.high_52w > r.low_52w ? (r.price - r.low_52w) / (r.high_52w - r.low_52w) : null, f: rangeBar },
+  { k: "mcap", t: "Mkt cap", cls: "hide-sm", f: r => fmt.money(r.mcap) },
+  { k: "pe", t: "P/E", f: r => `${fmt.x(r.pe)}<span class="sub2">fwd ${fmt.x(r.forward_pe)}</span>` },
+  { k: "quant_score", t: "Quant", f: r => r.quant_score == null ? `<span class="muted">–</span>`
+      : `<b>${fmt.num(r.quant_score)}</b><span class="sub2">${esc(r.quant_label)}</span>` },
+  { k: "t_trend", t: "Trend", cls: "hide-xs", f: r => trendCell(r.t_trend) },
 ];
-let rows = [], sortKey = null, sortDir = 1;
+
+// ---- details row ----
+function kv(label, value) { return `<div class="kv"><span>${label}</span><b>${value}</b></div>`; }
+function details(r) {
+  const pct1 = v => fmt.signedPct(v, 1);
+  return `<div class="det">
+    <div class="det-col"><h4>Valuation</h4>
+      ${kv("P/E (TTM)", fmt.x(r.pe))}${kv("Forward P/E", fmt.x(r.forward_pe))}${kv("5y median P/E", fmt.x(r.pe_5y_median))}
+      ${kv("P/FCF", fmt.x(r.pfcf))}${kv("EV/EBITDA", fmt.x(r.ev_ebitda))}${kv("Dividend yield", fmt.pct(r.div_yield, 2))}
+      ${kv("Market cap", fmt.money(r.mcap))}</div>
+    <div class="det-col"><h4>Growth &amp; quality</h4>
+      ${kv("Revenue growth (TTM)", pct1(r.ttm_revenue_yoy))}${kv("EPS growth (TTM)", pct1(r.ttm_eps_yoy))}
+      ${kv("FCF margin", fmt.pct(r.fcf_margin))}${kv("Operating margin", fmt.pct(r.op_margin))}
+      ${kv("ROIC", fmt.pct(r.roic))}${kv("Net debt", fmt.money(r.net_debt))}${kv("Last filing", esc(r.last_filed ?? "–"))}</div>
+    <div class="det-col"><h4>Quant grades</h4>
+      ${kv("Score", r.quant_score == null ? "–" : `${fmt.num(r.quant_score)} · ${esc(r.quant_label)}`)}
+      ${[["valuation", "Valuation"], ["growth", "Growth"], ["profitability", "Profitability"], ["momentum", "Momentum"], ["revisions", "EPS revisions"]]
+        .map(([k, l]) => kv(l, gradePill(r[`g_${k}`]))).join("")}</div>
+    <div class="det-col"><h4>Technical</h4>
+      ${kv("Trend", trendCell(r.t_trend))}${kv("RSI (14)", r.t_rsi14 == null ? "–" : fmt.num(r.t_rsi14, 0) + (r.t_rsi14 >= 70 ? " · overbought" : r.t_rsi14 <= 30 ? " · oversold" : ""))}
+      ${kv("vs MA50 / MA200", `${pct1(r.t_vs_sma50)} / ${pct1(r.t_vs_sma200)}`)}${kv("MACD", esc(r.t_macd_state ?? "–"))}
+      ${kv("Support / resistance", `${fmt.price(r.t_support)} / ${fmt.price(r.t_resistance)}`)}
+      ${kv("From 52W high", pct1(r.t_from_high_52w))}</div>
+  </div>
+  ${(r.flags || []).map(f => `<span class="flag">⚠ ${esc(f)}</span>`).join("")}
+  <a class="det-link" href="stock.html?t=${encodeURIComponent(r.ticker)}">Open full analysis →</a>`;
+}
+
+// ---- state ----
+const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+             set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* ignore */ } } };
+let rows = [], groups = [], sortKey = null, sortDir = 1;
+let groupBy = LS.get("wl-groupby", "mine");
+const collapsed = new Set(LS.get("wl-collapsed", []));
+const open = new Set();
+const bySym = {};
+
+function buildGroups(list) {
+  if (groupBy === "none") return [{ name: null, rows: list }];
+  if (groupBy === "sector") {
+    const m = new Map();
+    list.forEach(r => { const k = r.sector || "Other"; if (!m.has(k)) m.set(k, []); m.get(k).push(r); });
+    return [...m.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([name, rs]) => ({ name, rows: rs }));
+  }
+  const ids = new Set(list.map(r => r.ticker)), seen = new Set(), out = [];
+  for (const g of groups) {
+    const rs = g.tickers.filter(t => ids.has(t) && bySym[t]).map(t => bySym[t]);
+    rs.forEach(r => seen.add(r.ticker));
+    if (rs.length) out.push({ name: g.name, rows: rs });
+  }
+  const rest = list.filter(r => !seen.has(r.ticker));
+  if (rest.length) out.push({ name: "Ungrouped", rows: rest });
+  return out;
+}
+
+function sortRows(list) {
+  if (!sortKey) return list;
+  const col = COLS.find(c => c.k === sortKey), get = col.sort || (r => r[sortKey]);
+  return [...list].sort((a, b) => {
+    const x = get(a), y = get(b);
+    if (x == null && y == null) return 0; if (x == null) return 1; if (y == null) return -1;
+    return (x > y ? 1 : x < y ? -1 : 0) * sortDir;
+  });
+}
+
+function groupHeader(g, key) {
+  const ch = g.rows.map(r => r.change_pct).filter(v => v != null);
+  const avg = ch.length ? ch.reduce((a, b) => a + b, 0) / ch.length : null;
+  const up = ch.filter(v => v > 0).length, down = ch.filter(v => v < 0).length;
+  const q = g.rows.map(r => r.quant_score).filter(v => v != null);
+  const qa = q.length ? q.reduce((a, b) => a + b, 0) / q.length : null;
+  const isC = collapsed.has(key);
+  return `<tr class="grp" data-g="${esc(key)}"><td colspan="${COLS.length}">
+    <span class="caret">${isC ? "▸" : "▾"}</span><b>${esc(g.name)}</b> <span class="muted">${g.rows.length}</span>
+    <span class="grp-stats"><span class="${signClass(avg)}">avg ${fmt.signedPct(avg)}</span>
+    <span class="muted">· ${up}▲ ${down}▼${qa != null ? ` · quant ${fmt.num(qa)}` : ""}</span></span></td></tr>`;
+}
 
 function render() {
   const q = document.getElementById("filter").value.trim().toLowerCase();
-  let list = rows.filter(r => !q || [r.ticker, r.name, r.sector].join(" ").toLowerCase().includes(q));
-  if (sortKey) {
-    const col = COLS.find(c => c.k === sortKey);
-    const get = col.sort || (r => r[sortKey]);
-    list = [...list].sort((a, b) => {
-      const x = get(a), y = get(b);
-      if (x == null && y == null) return 0;
-      if (x == null) return 1;
-      if (y == null) return -1;
-      return (x > y ? 1 : x < y ? -1 : 0) * sortDir;
-    });
-  }
+  const list = rows.filter(r => !q || [r.ticker, r.name, r.sector].join(" ").toLowerCase().includes(q));
   document.getElementById("head").innerHTML = COLS.map(c =>
-    `<th data-k="${c.k}" ${sortKey === c.k ? `aria-sort="${sortDir > 0 ? "ascending" : "descending"}"` : ""} scope="col">${c.t}</th>`).join("");
-  document.getElementById("body").innerHTML = list.map(r =>
-    `<tr data-t="${esc(r.ticker)}" title="${esc((r.flags || []).join("; "))}">${COLS.map(c => `<td>${c.f(r)}</td>`).join("")}</tr>`).join("")
-    || `<tr><td colspan="${COLS.length}" class="muted">No stocks match.</td></tr>`;
+    `<th data-k="${c.k}" class="${c.cls || ""}" ${sortKey === c.k ? `aria-sort="${sortDir > 0 ? "ascending" : "descending"}"` : ""} scope="col">${c.t}</th>`).join("");
+  let html = "";
+  for (const g of buildGroups(list)) {
+    const key = `${groupBy}:${g.name}`;
+    if (g.name != null) html += groupHeader(g, key);
+    if (g.name != null && collapsed.has(key) && !q) continue;
+    for (const r of sortRows(g.rows)) {
+      const id = `${key}|${r.ticker}`, isOpen = open.has(id);
+      html += `<tr class="row${isOpen ? " open" : ""}" data-id="${esc(id)}">${COLS.map(c => `<td class="${c.cls || ""}">${c.f(r)}</td>`).join("")}</tr>`;
+      if (isOpen) html += `<tr class="det-row"><td colspan="${COLS.length}">${details(r)}</td></tr>`;
+    }
+  }
+  document.getElementById("body").innerHTML = html || `<tr><td colspan="${COLS.length}" class="muted">No stocks match.</td></tr>`;
+  document.querySelectorAll("#groupby button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.g === groupBy)));
+  const tg = document.getElementById("toggle-all");
+  tg.hidden = groupBy === "none";
+  tg.textContent = buildGroups(rows).every(g => collapsed.has(`${groupBy}:${g.name}`)) ? "Expand all" : "Collapse all";
 }
 
 document.getElementById("head").addEventListener("click", e => {
-  const k = e.target.closest("th")?.dataset.k;
-  if (!k) return;
+  const k = e.target.closest("th")?.dataset.k; if (!k) return;
   if (sortKey === k) sortDir = -sortDir; else { sortKey = k; sortDir = k === "ticker" ? 1 : -1; }
   render();
 });
 document.getElementById("body").addEventListener("click", e => {
-  const t = e.target.closest("tr")?.dataset.t;
-  if (t) location.href = `stock.html?t=${encodeURIComponent(t)}`;
+  if (e.target.closest("a")) return;                       // ticker / link navigates
+  const g = e.target.closest("tr.grp");
+  if (g) { const k = g.dataset.g; collapsed.has(k) ? collapsed.delete(k) : collapsed.add(k); LS.set("wl-collapsed", [...collapsed]); render(); return; }
+  const r = e.target.closest("tr.row");
+  if (r) { const id = r.dataset.id; open.has(id) ? open.delete(id) : open.add(id); render(); }
+});
+document.getElementById("groupby").addEventListener("click", e => {
+  const g = e.target.closest("button")?.dataset.g; if (!g) return;
+  groupBy = g; LS.set("wl-groupby", g); render();
+});
+document.getElementById("toggle-all").addEventListener("click", () => {
+  const keys = buildGroups(rows).map(g => `${groupBy}:${g.name}`);
+  const allC = keys.every(k => collapsed.has(k));
+  keys.forEach(k => allC ? collapsed.delete(k) : collapsed.add(k));
+  LS.set("wl-collapsed", [...collapsed]); render();
 });
 document.getElementById("filter").addEventListener("input", render);
 initThemeToggle(document.getElementById("theme"));
 
 fetch("data/summary.json", { cache: "no-cache" }).then(r => r.json()).then(s => {
-  rows = s.stocks;
+  rows = s.stocks; groups = s.groups || [];
+  rows.forEach(r => { bySym[r.ticker] = r; });
   document.getElementById("updated").textContent = `${rows.length} stocks · updated ${s.updated}`;
   const errs = Object.entries(s.errors || {});
   if (errs.length) document.getElementById("errors").innerHTML =
