@@ -16,6 +16,8 @@
     <button id="theme" type="button">Theme</button>
   </header>
 
+  <section class="indexes" id="indexes" aria-label="Market indexes" hidden></section>
+
   <div class="wl-bar">
     <input type="search" id="filter" placeholder="Filter ticker, name, sector" aria-label="Filter stocks">
     <div class="seg" id="groupby" role="group" aria-label="Group by">
@@ -41,6 +43,28 @@
 </div>
 <script src="common.js"></script>
 <script>
+// ---- market index cards ----
+function sparkline(v) {
+  if (!v || v.length < 2) return "";
+  const lo = Math.min(...v), span = Math.max(...v) - lo || 1;
+  const pts = v.map((y, i) => `${(i / (v.length - 1) * 100).toFixed(2)},${(37 - (y - lo) / span * 34).toFixed(2)}`).join(" ");
+  return `<svg class="spark" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts}"/></svg>`;
+}
+function renderIndexes(list) {
+  const el = document.getElementById("indexes");
+  el.hidden = !list.length;
+  el.innerHTML = list.map(x => {
+    const h = x.history || [], m3 = h.length > 1 ? h[h.length - 1] / h[0] - 1 : null;
+    return `<article class="card idx">
+      <h2>${esc(x.name)}</h2>
+      <div class="idx-val">${fmt.num(x.price)}</div>
+      <div class="idx-chg ${signClass(x.change)}">${arrow(x.change)}${x.change > 0 ? "+" : ""}${fmt.num(x.change)} (${fmt.signedPct(x.change_pct)})</div>
+      ${sparkline(h)}
+      <div class="idx-foot"><span>3 months ${fmt.signedPct(m3, 1)}</span><span>${esc(x.as_of)}</span></div>
+    </article>`;
+  }).join("");
+}
+
 // ---- compact columns (everything else lives in the expandable details row) ----
 const trendCell = t => !t ? `<span class="muted">–</span>`
   : `<span class="${t === "Uptrend" ? "up" : t === "Downtrend" ? "down" : "muted"}">${t === "Uptrend" ? "▲" : t === "Downtrend" ? "▼" : "◆"} ${esc(t)}</span>`;
@@ -188,6 +212,7 @@ document.getElementById("filter").addEventListener("input", render);
 initThemeToggle(document.getElementById("theme"));
 
 fetch("data/summary.json", { cache: "no-cache" }).then(r => r.json()).then(s => {
+  renderIndexes(s.indexes || []);
   rows = s.stocks; groups = s.groups || [];
   rows.forEach(r => { bySym[r.ticker] = r; });
   document.getElementById("updated").textContent = `${rows.length} stocks · updated ${s.updated}`;

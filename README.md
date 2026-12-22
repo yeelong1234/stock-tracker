@@ -3,6 +3,7 @@
 A personal, Seeking-Alpha-style tracker for the US stocks you choose. It updates itself every weekday and is hosted free on GitHub Pages.
 
 - **Watchlist page**: a sortable table with price, day change, P/E, forward P/E, 5-year median P/E, P/FCF, EV/EBITDA, FCF margin, revenue growth, ROIC, net debt and dividend yield.
+- **Index cards**: Dow Jones, S&P 500 and Nasdaq Composite at the top of the watchlist, with the level, day change and a 3-month trend line.
 - **Stock page**: price history and history charts for every metric, with 1Y/3Y/5Y/10Y/Max ranges and Quarterly/TTM/Annual views. Metrics are grouped into four tabs:
   - **Valuation**: P/E, P/S, P/FCF, EV/EBITDA, P/B, dividend yield, market cap, forward P/E
   - **Cash flow & profit**: revenue, gross profit, operating income, net income, EPS, OCF, capex, FCF, EBITDA, margins, ROE, ROIC

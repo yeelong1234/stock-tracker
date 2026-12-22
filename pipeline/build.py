@@ -42,6 +42,9 @@ A_COLS = ["end", "revenue", "gross_profit", "op_income", "net_income", "eps", "o
 D_COLS = ["date", "price", "mcap", "ev", "pe", "ps", "pb", "pfcf", "ev_ebitda", "div_yield"]
 
 
+INDEXES = [("^DJI", "Dow Jones"), ("^GSPC", "S&P 500"), ("^IXIC", "Nasdaq Composite")]
+
+
 def clean(v):
     if v is None:
         return None
@@ -236,13 +239,37 @@ def build_one(ticker: str, universe: pd.DataFrame | None = None) -> dict:
             **{f"g_{f}": (fac.get(f) or {}).get("grade") for f in grades.FACTOR_ORDER}, **latest}
 
 
+def build_indexes(previous: list[dict]) -> list[dict]:
+    """Level, day change and ~3 months of closes for each index card.
+
+    If an index can't be fetched, its previous entry is kept; the card shows its date.
+    """
+    old = {i["symbol"]: i for i in previous}
+    out = []
+    for symbol, name in INDEXES:
+        try:
+            close = prices.history(symbol)[0]
+            if len(close) < 2:
+                raise RuntimeError("no price history")
+            last, prev = float(close.iloc[-1]), float(close.iloc[-2])
+            recent = close[close.index >= close.index[-1] - pd.DateOffset(months=3)]
+            out.append({"symbol": symbol, "name": name, "price": round(last, 2),
+                        "change": round(last - prev, 2), "change_pct": round(last / prev - 1, 6),
+                        "as_of": close.index[-1].strftime("%Y-%m-%d"),
+                        "history": [round(float(v), 2) for v in recent]})
+        except Exception as e:  # noqa: BLE001
+            print(f"  !! index {symbol} failed: {e}")
+            if symbol in old:
+                out.append(old[symbol])
+    return out
+
+
 def main(argv: list[str]) -> int:
     DATA.mkdir(parents=True, exist_ok=True)
     tickers = [t.upper() for t in argv] or read_watchlist()
     summary_path = DATA / "summary.json"
-    old = {}
-    if summary_path.exists() and argv:
-        old = {r["ticker"]: r for r in json.loads(summary_path.read_text(encoding="utf-8"))["stocks"]}
+    previous = json.loads(summary_path.read_text(encoding="utf-8")) if summary_path.exists() else {}
+    old = {r["ticker"]: r for r in previous.get("stocks", [])} if argv else {}
     rows, errors = dict(old), {}
     universe = None
     try:
@@ -263,6 +290,7 @@ def main(argv: list[str]) -> int:
     watch = read_watchlist()
     ordered = [rows[t] for t in watch if t in rows]
     summary = {"updated": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
+               "indexes": build_indexes(previous.get("indexes", [])),
                "groups": read_groups(),
                "stocks": ordered, "errors": errors}
     summary_path.write_text(json.dumps(summary, default=clean, indent=1), encoding="utf-8")
