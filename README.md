@@ -29,6 +29,21 @@ How the grading works:
 - **Banks and insurers** skip FCF, EBITDA and margin metrics.
 - These grades are rules-based and relative to each sector. They aren't investment advice.
 
+## Buying-point alerts
+When you open the watchlist, a pop-up lists the stocks that look like a possible buying point. The **Buy alerts** button reopens it, and those stocks carry a **Buy zone** tag in the table.
+
+| Check | Rule | |
+|---|---|---|
+| Trend | Price above the 200-day average | Required |
+| Quality | Quant score of 3.0 or more | Required |
+| Entry | Within 3% above support, or within 2% of the 50-day average in an uptrend, or RSI of 35 or less | Required |
+| Value | P/E below the stock's own 5-year median | At least one of these two |
+| Momentum | MACD above its signal line | At least one of these two |
+
+A stock that passes all five is a **Strong match**. The thresholds are at the top of `pipeline/alerts.py`. Stocks without a quant score or 200 days of prices can't trigger an alert. This is a rules-based screen on closing prices, not investment advice.
+
+**How well does it work?** A check in December 2026 on about four years of this watchlist's prices (weekly samples, without the quant rule, which has no history) found no clear edge: the average return over the next three months was 8.6% after an alert and 9.8% across all days. Treat an alert as a prompt to research the stock.
+
 ## Technical tab
 The Technical tab draws 5 years of daily candlesticks using [Lightweight Charts](https://github.com/tradingview/lightweight-charts).
 

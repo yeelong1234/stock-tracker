@@ -13,7 +13,10 @@
       <h1>Stock Watchlist</h1>
       <div class="sub" id="updated">Loading…</div>
     </div>
-    <button id="theme" type="button">Theme</button>
+    <div class="top-actions">
+      <button id="buy-btn" type="button" hidden></button>
+      <button id="theme" type="button">Theme</button>
+    </div>
   </header>
 
   <section class="indexes" id="indexes" aria-label="Market indexes" hidden></section>
@@ -41,6 +44,14 @@
     Prices: Yahoo Finance. Fundamentals: SEC EDGAR filings (TTM). For personal research only, not investment advice.
   </footer>
 </div>
+<dialog id="buy-dlg" class="buy-dlg" aria-labelledby="buy-title">
+  <div class="buy-head"><h2 id="buy-title"></h2><button id="buy-close" type="button" autofocus>Close</button></div>
+  <div id="buy-list"></div>
+  <p class="buy-note">Needs all of: price above its 200-day average, quant score 3+, and an entry signal (within 3% above support,
+    a pullback to the 50-day average, or low RSI). Plus a P/E below its 5-year median or a bullish MACD.
+    Based on the last close. In a check on past prices, these signals did about as well as buying on any other day,
+    so use them as a list to research, not as investment advice.</p>
+</dialog>
 <script src="common.js"></script>
 <script>
 // ---- market index cards ----
@@ -65,6 +76,37 @@ function renderIndexes(list) {
   }).join("");
 }
 
+// ---- buying-point alerts (rules live in pipeline/alerts.py) ----
+function buyCard(r) {
+  const b = r.buy;
+  return `<article class="buy-item">
+    <div class="buy-top"><a class="tk" href="stock.html?t=${encodeURIComponent(r.ticker)}">${esc(r.ticker)}</a>
+      <span class="buy-name">${esc(r.name)}</span><b>${fmt.price(r.price)}</b></div>
+    <div class="buy-meta"><span class="buy-tag">${b.strong ? "Strong match" : "Match"} · ${b.passed}/${b.checks.length}</span>
+      <span class="muted">${b.since === r.as_of ? "New" : `Since ${esc(b.since)}`}</span></div>
+    <ul>${b.checks.map(c => `<li class="${c.ok ? "" : "muted"}"><span class="${c.ok ? "up" : ""}" aria-label="${c.ok ? "Pass" : "Not met"}">${c.ok ? "✓" : "–"}</span><span><b>${esc(c.name)}:</b> ${esc(c.text)}</span></li>`).join("")}</ul>
+    <div class="muted buy-lv">Support ${fmt.price(r.t_support)} · Resistance ${fmt.price(r.t_resistance)}</div>
+  </article>`;
+}
+function initBuyAlerts(stocks) {
+  const hits = stocks.filter(r => r.buy).sort((a, b) => b.buy.passed - a.buy.passed || b.quant_score - a.quant_score);
+  const btn = document.getElementById("buy-btn"), dlg = document.getElementById("buy-dlg");
+  btn.hidden = false;
+  btn.textContent = `🔔 Buy alerts (${hits.length})`;
+  document.getElementById("buy-title").textContent = hits.length
+    ? `${hits.length} possible buying point${hits.length > 1 ? "s" : ""}` : "No buying points right now";
+  document.getElementById("buy-list").innerHTML = hits.map(buyCard).join("");
+  btn.addEventListener("click", () => dlg.showModal());
+  document.getElementById("buy-close").addEventListener("click", () => dlg.close());
+  dlg.addEventListener("click", e => { if (e.target === dlg) dlg.close(); });
+  // Pop up on load, but not again when coming back from a stock page in the same visit.
+  const key = hits.map(r => `${r.ticker}:${r.as_of}`).join(",");
+  let seen = null;
+  try { seen = sessionStorage.getItem("wl-buy-seen"); sessionStorage.setItem("wl-buy-seen", key); } catch (e) { /* ignore */ }
+  const reload = performance.getEntriesByType("navigation")[0]?.type === "reload";
+  if (hits.length && (seen !== key || reload)) dlg.showModal();
+}
+
 // ---- compact columns (everything else lives in the expandable details row) ----
 const trendCell = t => !t ? `<span class="muted">–</span>`
   : `<span class="${t === "Uptrend" ? "up" : t === "Downtrend" ? "down" : "muted"}">${t === "Uptrend" ? "▲" : t === "Downtrend" ? "▼" : "◆"} ${esc(t)}</span>`;
@@ -75,7 +117,7 @@ function rangeBar(r) {
 }
 const COLS = [
   { k: "ticker", t: "Stock", sort: r => r.ticker,
-    f: r => `<span class="caret" aria-hidden="true">▸</span><a class="tk" href="stock.html?t=${encodeURIComponent(r.ticker)}">${esc(r.ticker)}</a><span class="nm">${esc(r.name)}</span>` },
+    f: r => `<span class="caret" aria-hidden="true">▸</span><a class="tk" href="stock.html?t=${encodeURIComponent(r.ticker)}">${esc(r.ticker)}</a>${r.buy ? `<span class="buy-tag" title="Possible buying point">Buy zone</span>` : ""}<span class="nm">${esc(r.name)}</span>` },
   { k: "price", t: "Price", f: r => fmt.price(r.price) },
   { k: "change_pct", t: "Day", f: r => `<span class="${signClass(r.change_pct)}">${arrow(r.change_pct)}${fmt.signedPct(r.change_pct)}</span>` },
   { k: "range52", t: "52W range", cls: "hide-sm", sort: r => r.high_52w > r.low_52w ? (r.price - r.low_52w) / (r.high_52w - r.low_52w) : null, f: rangeBar },
@@ -220,6 +262,7 @@ fetch("data/summary.json", { cache: "no-cache" }).then(r => r.json()).then(s => 
   if (errs.length) document.getElementById("errors").innerHTML =
     `<p class="sub">Could not load: ${errs.map(([t, m]) => `<span class="flag" title="${esc(m)}">${esc(t)}</span>`).join("")}</p>`;
   render();
+  initBuyAlerts(rows);
 }).catch(() => { document.getElementById("updated").textContent = "No data yet: run the update workflow."; });
 </script>
 </body>

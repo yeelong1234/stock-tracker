@@ -15,6 +15,7 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).parent))
+import alerts  # noqa: E402
 import grades  # noqa: E402
 import metrics  # noqa: E402
 import peers  # noqa: E402
@@ -289,6 +290,9 @@ def main(argv: list[str]) -> int:
             print(f"  !! {t} failed: {e}")
     watch = read_watchlist()
     ordered = [rows[t] for t in watch if t in rows]
+    was = {r["ticker"]: r.get("buy") for r in previous.get("stocks", [])}
+    for r in ordered:
+        r["buy"] = alerts.evaluate(r, was.get(r["ticker"]))
     summary = {"updated": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
                "indexes": build_indexes(previous.get("indexes", [])),
                "groups": read_groups(),
