@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-25 02:43 UTC",
+ "updated": "2026-12-26 02:31 UTC",
  "indexes": [
   {
    "symbol": "^DJI",
@@ -442,7 +442,7 @@
    "as_of": "2026-12-24",
    "high_52w": 402.62,
    "low_52w": 262.57,
-   "forward_pe": 19.0221,
+   "forward_pe": 18.9385,
    "pe_5y_median": 25.6258,
    "quant_score": 2.84,
    "quant_label": "Neutral",
@@ -593,7 +593,7 @@
    "as_of": "2026-12-24",
    "high_52w": 777.59,
    "low_52w": 525.72,
-   "forward_pe": 20.7236,
+   "forward_pe": 20.724,
    "pe_5y_median": 26.6746,
    "quant_score": 3.03,
    "quant_label": "Neutral",
